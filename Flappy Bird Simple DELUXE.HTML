@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Flappy Arcade - TRUE HUSSER Edition</title>
+  <style>
+    body { margin: 0; height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #1e1e1e; font-family: Arial, sans-serif; gap: 12px; }
+    .bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    button { padding: 8px 14px; font-size: 14px; font-weight: bold; border: 2px solid #fff; border-radius: 6px; cursor: pointer; background: #2c3e50; color: #fff; }
+    button.active { background: #f1c40f; color: #1e1e1e; }
+    #btn-impossible.active { background: #e74c3c; color: #fff; }
+    #btn-husser.active { background: #8e44ad; color: #fff; box-shadow: 0 0 12px #e74c3c; }
+    canvas { border: 3px solid #fff; border-radius: 8px; background: #70c5ce; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <button id="btn-easy" class="active" onclick="setMode('easy')">1: Easy</button>
+    <button id="btn-normal" onclick="setMode('normal')">2: Normal</button>
+    <button id="btn-impossible" onclick="setMode('impossible')">3: Impossible</button>
+    <button id="btn-husser" onclick="setMode('husser')">4: TRUE HUSSER</button>
+  </div>
+  <canvas id="c" width="360" height="540"></canvas>
+  <script>
+    const c = document.getElementById("c"), ctx = c.getContext("2d");
+    const modes = {
+      easy:       { gap: 175, speed: 2.2, grav: 0.28, jump: -5.8, rate: 108, sky: "#70c5ce", label: "EASY" },
+      normal:     { gap: 142, speed: 2.6, grav: 0.34, jump: -6.6, rate: 95,  sky: "#5dade2", label: "NORMAL" },
+      impossible: { gap: 112, speed: 3.1, grav: 0.39, jump: -7.1, rate: 84,  sky: "#2c3e50", label: "IMPOSSIBLE" },
+      husser:     { gap: 90,  speed: 6.0, grav: 0.52, jump: -8.1, rate: 46,  sky: "#4a0e0e", label: "TRUE HUSSER" }
+    };
+    let mode = "easy", bird, pipes, score, best = { easy: 0, normal: 0, impossible: 0, husser: 0 }, over, frame;
+
+    function setMode(m) {
+      mode = m;
+      ["easy", "normal", "impossible", "husser"].forEach(k => document.getElementById("btn-" + k).classList.toggle("active", k === m));
+      reset();
+      c.focus();
+    }
+
+    function reset() {
+      bird = { x: 80, y: 240, v: 0, r: 15 };
+      pipes = []; score = 0; over = false; frame = 0;
+    }
+    reset();
+
+    function flap() {
+      if (over) reset();
+      else bird.v = modes[mode].jump;
+    }
+    window.addEventListener("keydown", e => {
+      if (e.code === "Space") { e.preventDefault(); flap(); }
+      if (e.key === "1") setMode("easy");
+      if (e.key === "2") setMode("normal");
+      if (e.key === "3") setMode("impossible");
+      if (e.key === "4") setMode("husser");
+    });
+    c.addEventListener("mousedown", flap);
+
+    function loop() {
+      const cfg = modes[mode];
+      c.style.background = cfg.sky;
+      ctx.clearRect(0, 0, c.width, c.height);
+
+      if (mode === "husser") {
+        ctx.strokeStyle = "rgba(255, 80, 80, 0.25)";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 6; i++) {
+          const sx = c.width - ((frame * 14 + i * 97) % (c.width + 80));
+          const sy = (i * 89 + 40) % c.height;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 55, sy); ctx.stroke();
+        }
+        ctx.lineWidth = 1;
+      }
+
+      if (!over) {
+        frame++;
+        bird.v += cfg.grav;
+        bird.y += bird.v;
+        if (frame % cfg.rate === 0) {
+          const top = 55 + Math.random() * (c.height - cfg.gap - 110);
+          pipes.push({ x: c.width, top, gap: cfg.gap, scored: false });
+        }
+      }
+
+      pipes.forEach(p => {
+        if (!over) p.x -= cfg.speed;
+        ctx.fillStyle = mode === "husser" ? "#c0392b" : "#2ecc71";
+        ctx.fillRect(p.x, 0, 52, p.top);
+        ctx.fillRect(p.x, p.top + p.gap, 52, c.height);
+        ctx.strokeStyle = mode === "husser" ? "#78281f" : "#1e8449";
+        ctx.strokeRect(p.x, 0, 52, p.top);
+        ctx.strokeRect(p.x, p.top + p.gap, 52, c.height);
+
+        if (!p.scored && p.x + 52 < bird.x) {
+          p.scored = true;
+          score++;
+          best[mode] = Math.max(best[mode], score);
+        }
+        if (bird.x + bird.r > p.x && bird.x - bird.r < p.x + 52 &&
+           (bird.y - bird.r < p.top || bird.y + bird.r > p.top + p.gap)) over = true;
+      });
+      pipes = pipes.filter(p => p.x > -60);
+
+      if (bird.y + bird.r > c.height || bird.y - bird.r < 0) over = true;
+
+      ctx.save();
+      ctx.translate(bird.x, bird.y);
+      ctx.rotate(Math.min(Math.max(bird.v * 0.06, -0.4), 0.7));
+      ctx.fillStyle = "#f1c40f";
+      ctx.beginPath(); ctx.arc(0, 0, bird.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(6, -4, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(7, -4, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#e67e22"; ctx.beginPath(); ctx.moveTo(13, -2); ctx.lineTo(22, 2); ctx.lineTo(13, 5); ctx.fill();
+      ctx.fillStyle = "#f39c12"; ctx.beginPath(); ctx.ellipse(-4, bird.v < 0 ? 4 : -3, 8, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = "#fff"; ctx.font = "bold 32px Arial"; ctx.textAlign = "center";
+      ctx.fillText(score, c.width / 2, 50);
+      ctx.font = "bold 13px Arial";
+      ctx.fillText(cfg.label, c.width / 2, 72);
+
+      if (over) {
+        ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "#fff"; ctx.font = "bold 30px Arial";
+        ctx.fillText("GAME OVER", c.width / 2, 225);
+        ctx.font = "19px Arial";
+        ctx.fillText(`${cfg.label} Score: ${score}  |  Best: ${best[mode]}`, c.width / 2, 265);
+        ctx.fillText("Click or Press Space to Restart", c.width / 2, 310);
+      }
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
